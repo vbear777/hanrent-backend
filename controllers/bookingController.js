@@ -11,7 +11,7 @@ const checkAvailability = async (car, pickupDate, returnDate) => {
 }
 
 
-export const checkAvailabilityOfCar = async () => {
+export const checkAvailabilityOfCar = async (req, res) => {
     try {
         const {location, pickupDate, returnDate} = req.body
         //fetch all of available cars
@@ -20,7 +20,7 @@ export const checkAvailabilityOfCar = async () => {
         //check date range on available cars using promise
         const availableCarsPromises = cars.map(async (car) => {
             const available = await checkAvailability(car._id, pickupDate, returnDate)
-            return {...car._doc, isAvailable: isAvailable}
+            return {...car._doc, isAvailable: available}
         })
 
         let availableCars = await Promise.all(availableCarsPromises);
@@ -36,7 +36,7 @@ export const checkAvailabilityOfCar = async () => {
 //api to create booking
 export const createBooking = async (req, res) => {
     try {
-        const {_id} = req.use;
+        const {_id} = req.user;
         const {car, pickupDate, returnDate} = req.body;
 
         const isAvailable = await checkAvailability(car, pickupDate, returnDate)
