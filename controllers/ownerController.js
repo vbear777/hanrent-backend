@@ -88,7 +88,7 @@ export const toggleCarAvailability = async (req, res) => {
 export const deleteCar = async (req, res) => {
     try {
         const {_id} =  req.user;
-        const {carIed} = req.body
+        const {carId} = req.body
         const car = await Car.findById(carId)
 
         //check if cars belong to user

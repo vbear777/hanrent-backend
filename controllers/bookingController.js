@@ -1,6 +1,8 @@
 import Booking from "../models/Booking.js"
 import Car from "../models/Car.js";
 
+/* 
+    
 const checkAvailability = async (car, pickupDate, returnDate) => {
     const bookings = await Booking.find({
         car,
@@ -57,6 +59,84 @@ export const createBooking = async (req, res) => {
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message })
+    }
+}
+
+*/
+
+const checkAvailability = async (car, pickupDate, returnDate) => {
+    const start = new Date(pickupDate);
+    const end = new Date(returnDate);
+    const bookings = await Booking.find({
+        car,
+        pickupDate: { $lte: end },
+        returnDate: { $gte: start },
+    });
+    return bookings.length === 0;
+}
+
+export const checkAvailabilityOfCar = async (req, res) => {
+    try {
+        const { location, pickupDate, returnDate } = req.body;
+        const cars = await Car.find({ location, isAvailable: true });
+
+        const availableCarsPromises = cars.map(async (car) => {
+            const available = await checkAvailability(car._id, pickupDate, returnDate);
+            return { ...car._doc, isAvailable: available };
+        });
+
+        let availableCars = await Promise.all(availableCarsPromises);
+        availableCars = availableCars.filter(car => car.isAvailable === true);
+
+        res.json({ success: true, availableCars });
+    } catch (error) {
+        console.log(error.message);
+        res.status(500).json({ success: false, message: error.message });
+    }
+}
+
+export const createBooking = async (req, res) => {
+    try {
+        const { _id } = req.user;
+        const { car, pickupDate, returnDate } = req.body;
+
+        // Validasi tanggal tidak boleh kosong
+        if (!pickupDate || !returnDate) {
+            return res.json({ success: false, message: "Pickup and return dates are required" });
+        }
+
+        const isAvailable = await checkAvailability(car, pickupDate, returnDate);
+        if (!isAvailable) {
+            return res.json({ success: false, message: "Car is not available" });
+        }
+
+        const carData = await Car.findById(car);
+        if (!carData) {
+            return res.json({ success: false, message: "Car not found" });
+        }
+
+        const picked = new Date(pickupDate);
+        const returned = new Date(returnDate);
+        const noOfDays = Math.ceil((returned - picked) / (1000 * 60 * 60 * 24));
+        if (noOfDays <= 0) {
+            return res.json({ success: false, message: "Return date must be after pickup date" });
+        }
+        const price = carData.pricePerDay * noOfDays;
+
+        // Simpan dengan konversi Date eksplisit
+        await Booking.create({
+            car,
+            owner: carData.owner,
+            user: _id,
+            pickupDate: new Date(pickupDate),
+            returnDate: new Date(returnDate),
+            price
+        });
+
+        res.json({ success: true, message: "Booking Successfully Created" });
+    } catch (error) {
+        console.log(error.message);
+        res.status(500).json({ success: false, message: error.message });
     }
 }
 
