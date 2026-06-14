@@ -43,7 +43,7 @@ export const loginUser = async (req, res) => {
         }
         const isMatch = await bcrypt.compare(password, user.password)
         if(!isMatch){
-            res.json({success: false, message: "Incorrect password"})
+            return res.json({success: false, message: "Incorrect password"})
         }
         const token = generateToken(user._id.toString())
         res.json({success: true, token})
@@ -72,5 +72,41 @@ export const getCars = async (req, res) => {
     } catch (error) {
         console.log(error.message);
         res.json({ success: false, message: error.message })
+    }
+}
+
+// search cars with optional filters
+export const searchCars = async (req, res) => {
+    try {
+        const { q, category, year, fuel_type, transmission, location } = req.query
+        const filter = { isAvailable: true }
+
+        if (q) {
+            filter.$or = [
+                { brand: { $regex: q, $options: 'i' } },
+                { model: { $regex: q, $options: 'i' } }
+            ]
+        }
+        if (category)    filter.category     = { $regex: `^${category}$`,     $options: 'i' }
+        if (year)        filter.year         = Number(year)
+        if (location)    filter.location     = { $regex: `^${location}$`,     $options: 'i' }
+
+        // fuel & transmission: accept both Indonesian and English variants stored in DB
+        if (fuel_type) {
+            const fuelAliases = { solar: 'solar|diesel', listrik: 'listrik|electric', bensin: 'bensin|petrol' }
+            const pattern = fuelAliases[fuel_type.toLowerCase()] || fuel_type
+            filter.fuel_type = { $regex: pattern, $options: 'i' }
+        }
+        if (transmission) {
+            const transAliases = { otomatis: 'otomatis|automatic', 'semi-otomatis': 'semi-otomatis|semi-automatic' }
+            const pattern = transAliases[transmission.toLowerCase()] || transmission
+            filter.transmission = { $regex: pattern, $options: 'i' }
+        }
+
+        const cars = await Car.find(filter)
+        res.json({ success: true, cars })
+    } catch (error) {
+        console.log(error.message)
+        res.status(500).json({ success: false, message: error.message })
     }
 }
